@@ -574,7 +574,15 @@ class ArrayDeque[A] protected (
   // Indices are relative to `start` and must stay below `array.length`.
   @inline private def moveElems(from: Int, to: Int, count: Int): Unit = {
     val cap = array.length
-    if (to > from) { // Copy back to front, in chunks that do not wrap around in source or destination
+    if (count < ArrayDeque.ShortCopy) { // Short moves are faster without `arraycopy`
+      if (to > from) {
+        var i = count - 1
+        while (i >= 0) { _set(to + i, _get(from + i)); i -= 1 }
+      } else {
+        var i = 0
+        while (i < count) { _set(to + i, _get(from + i)); i += 1 }
+      }
+    } else if (to > from) { // Copy back to front, in chunks that do not wrap around in source or destination
       var n = count
       while (n > 0) {
         val src = start_+(from + n - 1)
@@ -604,7 +612,10 @@ class ArrayDeque[A] protected (
   }
 
   // Nulls out `count` slots from index `from` (relative to `start`), so that removed elements can be collected
-  @inline private def clearSlots(from: Int, count: Int): Unit = {
+  @inline private def clearSlots(from: Int, count: Int): Unit = if (count < ArrayDeque.ShortCopy) {
+    var i = 0
+    while (i < count) { array(start_+(from + i)) = null; i += 1 }
+  } else {
     val pos = start_+(from)
     val first = Math.min(count, array.length - pos)
     java.util.Arrays.fill(array, pos, pos + first, null)
@@ -747,6 +758,9 @@ object ArrayDeque extends StrictOptimizedSeqFactory[ArrayDeque] {
   }
 
   final val DefaultInitialSize = 16
+
+  // Below this many elements, moving or clearing slots one by one beats `arraycopy` and `fill`
+  private[ArrayDeque] final val ShortCopy = 16
 
   /**
     * We try to not repeatedly resize arrays smaller than this
