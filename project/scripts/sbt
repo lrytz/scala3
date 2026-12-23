@@ -18,7 +18,6 @@ fi
 
 # run sbt with the supplied arg
 sbt -J-XX:ReservedCodeCacheSize=512m \
-    -DSBT_PGP_USE_GPG=false \
     "${USER_AGENT_OPTS[@]}" \
     -no-colors \
     "$@"

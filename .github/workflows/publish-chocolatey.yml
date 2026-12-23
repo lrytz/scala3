@@ -20,11 +20,6 @@ on:
       version:
         required: true
         type: string
-    secrets:
-      # Connect to https://community.chocolatey.org/profiles/scala
-      # Accessible via https://community.chocolatey.org/account
-      API-KEY:
-        required: true
 
 # Pushes to Chocolatey with an API key, no GITHUB_TOKEN use
 permissions: {}
@@ -34,6 +29,10 @@ jobs:
   publish:
     if: github.repository == 'scala/scala3'
     runs-on: windows-latest
+    # the secrets live in this environment, which needs a release officer's approval
+    environment: release-stable
+    # jobs with secrets use no caches
+    cache-mode: none
     steps:
       - name: Install unzip
         shell: pwsh
@@ -45,6 +44,7 @@ jobs:
       - name: Publish the package to Chocolatey
         env:
           VERSION: ${{ inputs.version }}
-          KEY: ${{ secrets.API-KEY }}
+          # the API key of https://community.chocolatey.org/profiles/scala
+          KEY: ${{ secrets.CHOCOLATEY_KEY }}
         shell: pwsh
         run: choco push "scala.$env:VERSION.nupkg" --source https://push.chocolatey.org/ --api-key $env:KEY

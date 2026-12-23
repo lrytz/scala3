@@ -35,13 +35,6 @@ on:
         required: false
         default: false
         type: boolean
-    secrets:
-      PGP_SECRET:
-        required: true
-      PGP_PW:
-        required: true
-      SYNCPKGS_KEY:
-        required: true
 
 permissions: {}
 
@@ -53,6 +46,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # the secrets live in this environment, which needs a release officer's approval
+    environment: release-stable
+    # jobs with secrets use no caches
+    cache-mode: none
     permissions:
       contents: write
     env:
@@ -74,12 +71,12 @@ jobs:
       - name: Check the configuration
         shell: bash
         env:
-          PGP_SECRET: ${{ secrets.PGP_SECRET }}
-          PGP_PW    : ${{ secrets.PGP_PW }}
-          SSH_KEY   : ${{ secrets.SYNCPKGS_KEY }}
+          PGP_SECRET    : ${{ secrets.PGP_SECRET }}
+          PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+          SSH_KEY       : ${{ secrets.SYNCPKGS_KEY }}
         run: |
           for v in VERSION BASE_URL FINGERPRINT REMOTE_DIR REMOTE_USER REMOTE_HOST REMOTE_PORT \
-                   KNOWN_HOSTS PGP_SECRET PGP_PW SSH_KEY; do
+                   KNOWN_HOSTS PGP_SECRET PGP_PASSPHRASE SSH_KEY; do
             [ -n "${!v}" ] || { echo "$v is empty, check the PACKAGES_* variables and the secrets" >&2; exit 1; }
           done
           case "$BASE_URL" in */) echo "PACKAGES_BASE_URL must not end with a slash" >&2; exit 1 ;; esac
@@ -112,8 +109,8 @@ jobs:
       - name: Import the signing key
         uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
         with:
-          gpg_private_key: ${{ secrets.PGP_SECRET }}
-          passphrase     : ${{ secrets.PGP_PW }}
+          gpg_private_key: ${{ secrets.PGP_SECRET }}  # the base64-encoded, ASCII-armored secret subkey, as for sbt-ci-release
+          passphrase     : ${{ secrets.PGP_PASSPHRASE }}
           fingerprint    : ${{ env.FINGERPRINT }}
 
       - name: Set up SSH
