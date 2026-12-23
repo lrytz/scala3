@@ -35,9 +35,6 @@ jobs:
     if: github.repository == 'scala/scala3'
     with:
       version: ${{ inputs.version }}
-    secrets:
-      SDKMAN_EMAIL: ${{ secrets.SDKMAN_VENDOR_EMAIL }}
-      SDKMAN_PASSWORD: ${{ secrets.SDKMAN_VENDOR_PASSWORD }}
 
   compute-digest:
     runs-on: ubuntu-latest
@@ -76,7 +73,5 @@ jobs:
     needs: [ build-chocolatey, test-chocolatey ]
     with:
       version: ${{ inputs.version }}
-    secrets:
-      API-KEY: ${{ secrets.CHOCOLATEY_KEY }}
 
   # TODO: ADD RELEASE WORKFLOW TO CHOCOLATEY AND OTHER PACKAGE MANAGERS HERE

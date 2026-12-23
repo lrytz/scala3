@@ -44,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: release-nightly
     needs: release-maven-artifacts
+    # jobs with secrets use no caches
+    cache-mode: none
     env:
       NIGHTLYBUILD: ${{ vars.NIGHTLYBUILD }}
     steps:
@@ -53,7 +55,6 @@ jobs:
           distribution: 'corretto'
           check-latest: true
           java-version: 17
-          cache: 'sbt'
       - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
       - name: Generate The Website
         run: ./project/scripts/sbt scaladoc/generateScalaDocumentation
