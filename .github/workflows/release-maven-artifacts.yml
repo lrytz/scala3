@@ -14,6 +14,8 @@ jobs:
   release-maven-artifacts:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    # jobs with secrets use no caches
+    cache-mode: none
     env:
       MAVEN_REPOSITORY_HOST : ${{ vars.MAVEN_REPOSITORY_HOST }}
       MAVEN_REPOSITORY_REALM: ${{ vars.MAVEN_REPOSITORY_REALM }}
@@ -27,14 +29,12 @@ jobs:
           distribution: 'corretto'
           check-latest: true
           java-version: 17
-          cache: 'sbt'
       - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
-      - name: Import Scala PGP Key
-        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
-        with:
-          gpg_private_key: ${{ secrets.SCALA_PGP_KEY }}
-          passphrase     : ${{ secrets.SCALA_PGP_PASSPHRASE }}
-          fingerprint    : ${{ vars.SCALA_PGP_FINGERPRINT }}
+      - name: Import the signing key
+        # into gpg's keyring, which sbt-pgp signs with, as sbt-ci-release does
+        run: base64 --decode <<< "${PGP_SECRET}" | gpg --batch --import
+        env:
+          PGP_SECRET: ${{ secrets.PGP_SECRET }}  # the base64-encoded, ASCII-armored secret subkey, as for sbt-ci-release
       - name: Get version string for this build
         run: |
           ver=$(./project/scripts/sbt "print scala3-compiler-bootstrapped/version" | tail -n1)
@@ -46,17 +46,17 @@ jobs:
           ! ./project/scripts/is-version-published.sh "$THISBUILD_VERSION"
       - name: Publish Artifacts to the Maven Repository
         if: "steps.not_yet_published.outcome == 'success'"
-        # Not via ./project/scripts/sbt, which makes sbt-pgp use BouncyCastle instead of the gpg key imported above
-        run : |
-          source ./project/scripts/userAgent.inc.sh
-          sbt "${USER_AGENT_OPTS[@]}" scala3-bootstrapped/publishSigned
+        run : ./project/scripts/sbt scala3-bootstrapped/publishSigned
         env:
+          PGP_PASSPHRASE        : ${{ secrets.PGP_PASSPHRASE }}
           MAVEN_REPOSITORY_USER : ${{ secrets.MAVEN_REPOSITORY_USER }}
           MAVEN_REPOSITORY_TOKEN: ${{ secrets.MAVEN_REPOSITORY_TOKEN }}
 
   release-maven-lts-3-3-artifacts:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    # jobs with secrets use no caches
+    cache-mode: none
     env:
       MAVEN_REPOSITORY_HOST : ${{ vars.MAVEN_REPOSITORY_HOST }}
       MAVEN_REPOSITORY_REALM: ${{ vars.MAVEN_REPOSITORY_REALM }}
@@ -73,21 +73,12 @@ jobs:
           distribution: 'corretto'
           check-latest: true
           java-version: 8
-          cache: 'sbt'
       - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
-      - name: Setup PGP Key
-        run: |
-          echo -n "$PGP_SECRET" | gpg --batch --import
+      - name: Import the signing key
+        # into gpg's keyring, which sbt-pgp signs with, as sbt-ci-release does
+        run: base64 --decode <<< "${PGP_SECRET}" | gpg --batch --import
         env:
-          PGP_SECRET: ${{ secrets.PGP_SECRET }}
-      - name: Setup SBT PGP directory
-        run: |
-          mkdir -p "/home/runner/.sbt/gpg"
-      - name: Setup SBT PGP
-        run: |
-          echo "$PGP_SECRET" > "/home/runner/.sbt/gpg/secring.asc"
-        env:
-          PGP_SECRET: ${{ secrets.PGP_SECRET }}
+          PGP_SECRET: ${{ secrets.PGP_SECRET }}  # the base64-encoded, ASCII-armored secret subkey, as for sbt-ci-release
       - name: Get version string for this build
         run: |
           ver=$(./project/scripts/sbt "print scala3-compiler-bootstrapped/version" | tail -n1)
@@ -99,17 +90,17 @@ jobs:
           ! ./project/scripts/is-version-published.sh "$THISBUILD_VERSION"
       - name: Publish Artifacts to the Maven Repository
         if: "steps.not_yet_published.outcome == 'success'"
-        run : ./project/scripts/sbtPublish ";project scala3-bootstrapped ;publishSigned"
+        run : ./project/scripts/sbt scala3-bootstrapped/publishSigned
         env:
-          SONATYPE_USER        : ${{ secrets.MAVEN_REPOSITORY_USER }}
-          SONATYPE_PW          : ${{ secrets.MAVEN_REPOSITORY_TOKEN }}
-          PGP_PW               : ${{ secrets.PGP_PW }}
-          PGP_SECRET           : ${{ secrets.PGP_SECRET }}
-          SCALA_PGP_FINGERPRINT: ${{ vars.SCALA_PGP_FINGERPRINT }}
+          PGP_PASSPHRASE        : ${{ secrets.PGP_PASSPHRASE }}
+          MAVEN_REPOSITORY_USER : ${{ secrets.MAVEN_REPOSITORY_USER }}
+          MAVEN_REPOSITORY_TOKEN: ${{ secrets.MAVEN_REPOSITORY_TOKEN }}
 
   release-maven-lts-3-9-artifacts:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
+    # jobs with secrets use no caches
+    cache-mode: none
     env:
       MAVEN_REPOSITORY_HOST : ${{ vars.MAVEN_REPOSITORY_HOST }}
       MAVEN_REPOSITORY_REALM: ${{ vars.MAVEN_REPOSITORY_REALM }}
@@ -126,14 +117,12 @@ jobs:
           distribution: 'corretto'
           check-latest: true
           java-version: 17
-          cache: 'sbt'
       - uses: sbt/setup-sbt@95665340d6dfc3a033181b5434050fc8f64a0fa3 # v1.6.0
-      - name: Import Scala PGP Key
-        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
-        with:
-          gpg_private_key: ${{ secrets.SCALA_PGP_KEY }}
-          passphrase     : ${{ secrets.SCALA_PGP_PASSPHRASE }}
-          fingerprint    : ${{ vars.SCALA_PGP_FINGERPRINT }}
+      - name: Import the signing key
+        # into gpg's keyring, which sbt-pgp signs with, as sbt-ci-release does
+        run: base64 --decode <<< "${PGP_SECRET}" | gpg --batch --import
+        env:
+          PGP_SECRET: ${{ secrets.PGP_SECRET }}  # the base64-encoded, ASCII-armored secret subkey, as for sbt-ci-release
       - name: Get version string for this build
         run: |
           ver=$(./project/scripts/sbt "print scala3-compiler-bootstrapped/version" | tail -n1)
@@ -145,10 +134,8 @@ jobs:
           ! ./project/scripts/is-version-published.sh "$THISBUILD_VERSION"
       - name: Publish Artifacts to the Maven Repository
         if: "steps.not_yet_published.outcome == 'success'"
-        # Not via ./project/scripts/sbt, which makes sbt-pgp use BouncyCastle instead of the gpg key imported above
-        run : |
-          source ./project/scripts/userAgent.inc.sh
-          sbt "${USER_AGENT_OPTS[@]}" scala3-bootstrapped/publishSigned
+        run : ./project/scripts/sbt scala3-bootstrapped/publishSigned
         env:
+          PGP_PASSPHRASE        : ${{ secrets.PGP_PASSPHRASE }}
           MAVEN_REPOSITORY_USER : ${{ secrets.MAVEN_REPOSITORY_USER }}
           MAVEN_REPOSITORY_TOKEN: ${{ secrets.MAVEN_REPOSITORY_TOKEN }}
