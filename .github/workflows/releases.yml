@@ -25,18 +25,9 @@ permissions:
 
 jobs:
   publish-sdkman:
-    runs-on: ubuntu-latest
-
-    env:
-      SDKMAN_KEY: ${{ secrets.SDKMAN_KEY }}
-      SDKMAN_TOKEN: ${{ secrets.SDKMAN_TOKEN }}
-
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@v4
-
-      - name: Publish to SDKMAN
-        run: .github/workflows/scripts/publish-sdkman.sh ${{ inputs.version }}
+    uses: ./.github/workflows/publish-sdkman.yml
+    with:
+      version: ${{ inputs.version }}
 
   compute-digest:
     runs-on: ubuntu-latest
@@ -69,5 +60,3 @@ jobs:
     needs: [ build-chocolatey, test-chocolatey ]
     with:
       version: ${{ inputs.version }}
-    secrets:
-      API-KEY: ${{ secrets.CHOCOLATEY_KEY }}

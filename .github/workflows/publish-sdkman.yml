@@ -1,0 +1,35 @@
+# Publishes a 3.3 LTS release to SDKMAN! with the universal archive, the only one 3.3 releases ship.
+# The default version stays on the newer series. releases.yml calls it.
+
+name: Publish Scala to SDKMAN!
+run-name: Publish Scala ${{ inputs.version }} to SDKMAN!
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+# Publishes to SDKMAN! with vendor credentials no GITHUB_TOKEN use
+permissions: {}
+
+jobs:
+  # Never push to SDKMAN! from a fork, regardless of how this workflow is called
+  publish:
+    if: github.repository == 'scala/scala3'
+    runs-on: ubuntu-latest
+    # the secrets live in this environment, which needs a release officer's approval
+    environment: release-stable
+    # jobs with secrets use no caches
+    cache-mode: none
+    steps:
+      - uses: sdkman/sdkman-release-action@92ab12086a18d531353f9a032eca59a8f9f7d161 # v1.0.0
+        with:
+          email    : ${{ secrets.SDKMAN_VENDOR_EMAIL }}
+          password : ${{ secrets.SDKMAN_VENDOR_PASSWORD }}
+          candidate: scala
+          version  : ${{ inputs.version }}
+          # The download URL points at the releases of the repository that ran the workflow
+          url      : 'https://github.com/${{ github.repository }}/releases/download/${{ inputs.version }}/scala3-${{ inputs.version }}.zip'
+          platform : UNIVERSAL
