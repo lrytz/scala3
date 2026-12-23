@@ -15,6 +15,10 @@ jobs:
     if: "!contains(github.event.push.head_commit.message, '[Next only]') &&
          github.repository == 'scala/scala3'"
     runs-on: ubuntu-latest
+    # the App key lives in this environment, which only main can use
+    environment: release-nightly
+    # jobs with secrets use no caches
+    cache-mode: none
 
     steps:
       - name: Generate GitHub App Token
@@ -28,7 +32,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: coursier/cache-action@ee0650f98295f27a505e4bfd284c9bfaa913a465 # v9.0.1
       - uses: VirtusLab/scala-cli-setup@9d61091a7d9d19f69faa59b31cdbc6ef2537eccc # v1.19.0
         with:
           jvm: corretto:17

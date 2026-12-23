@@ -1,15 +1,5 @@
-###################################################################################################
-###                   THIS IS A REUSABLE WORKFLOW TO PUBLISH SCALA TO SDKMAN!                   ###
-### HOW TO USE:                                                                                 ###
-###   - THE RELEASE WORKFLOW SHOULD CALL THIS WORKFLOW                                          ###
-###   - IT WILL PUBLISH TO SDKMAN! THE BINARIES TO EACH SUPPORTED PLATFORM AND A UNIVERSAL JAR  ###
-###   - IT CHANGES THE DEFAULT VERSION IN SDKMAN!                                               ###
-###                                                                                             ###
-### NOTE:                                                                                       ###
-###   - WE SHOULD KEEP IN SYNC THE NAME OF THE ARCHIVES WITH THE ACTUAL BUILD                   ###
-###   - WE SHOULD KEEP IN SYNC THE URL OF THE RELEASE                                           ###
-###################################################################################################
-
+# Publishes a Scala release to SDKMAN! for every platform and makes it the default version.
+# releases.yml calls it. The archive names must match the files attached to the GitHub release.
 
 name: Publish Scala to SDKMAN!
 run-name: Publish Scala ${{ inputs.version }} to SDKMAN!
@@ -20,11 +10,6 @@ on:
       version:
         required: true
         type: string
-    secrets:
-      SDKMAN_EMAIL:
-        required: true
-      SDKMAN_PASSWORD:
-        required: true
 
 # Publishes to SDKMAN! with vendor credentials no GITHUB_TOKEN use
 permissions: {}
@@ -39,6 +24,10 @@ jobs:
   publish:
     if: github.repository == 'scala/scala3'
     runs-on: ubuntu-latest
+    # the secrets live in this environment, which needs a release officer's approval
+    environment: release-stable
+    # jobs with secrets use no caches
+    cache-mode: none
     strategy:
       matrix:
         include:
@@ -55,8 +44,8 @@ jobs:
     steps:
       - uses: sdkman/sdkman-release-action@92ab12086a18d531353f9a032eca59a8f9f7d161 # v1.0.0
         with:
-          email    : ${{ secrets.SDKMAN_EMAIL }}
-          password : ${{ secrets.SDKMAN_PASSWORD }}
+          email    : ${{ secrets.SDKMAN_VENDOR_EMAIL }}
+          password : ${{ secrets.SDKMAN_VENDOR_PASSWORD }}
           candidate: scala
           version  : ${{ inputs.version }}
           url      : '${{ env.RELEASE-URL }}/${{ matrix.archive }}'
@@ -67,12 +56,16 @@ jobs:
   default:
     if: github.repository == 'scala/scala3'
     runs-on: ubuntu-latest
+    # the secrets live in this environment, which needs a release officer's approval
+    environment: release-stable
+    # jobs with secrets use no caches
+    cache-mode: none
     needs: publish
     steps:
       - uses: sdkman/sdkman-release-action@92ab12086a18d531353f9a032eca59a8f9f7d161 # v1.0.0
         with:
-          email    : ${{ secrets.SDKMAN_EMAIL }}
-          password : ${{ secrets.SDKMAN_PASSWORD }}
+          email    : ${{ secrets.SDKMAN_VENDOR_EMAIL }}
+          password : ${{ secrets.SDKMAN_VENDOR_PASSWORD }}
           candidate: scala
           version  : ${{ inputs.version }}
           url      : '${{ env.RELEASE-URL }}/scala3-${{ inputs.version }}-x86_64-pc-linux.zip'

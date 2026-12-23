@@ -1,6 +1,5 @@
 import java.io.File
 import java.nio.file._
-import com.jsuereth.sbtpgp.PgpKeys
 import sbt.Keys.*
 import sbt.*
 import complete.DefaultParsers._
@@ -137,18 +136,6 @@ object Build {
 
     // I find supershell more distracting than helpful
     useSuperShell := false,
-
-    // Credentials to release to Sonatype
-    credentials ++= (
-      for {
-        username <- sys.env.get("SONATYPE_USER")
-        password <- sys.env.get("SONATYPE_PW")
-      } yield Credentials("Sonatype Nexus Repository Manager", "central.sonatype.com", username, password)
-    ).toList,
-    PgpKeys.pgpPassphrase := sys.env.get("PGP_PW").map(_.toCharArray()),
-    // BouncyCastle signs with the primary key by default, but CI has only the signing subkey
-    PgpKeys.pgpSigningKey := sys.env.get("SCALA_PGP_FINGERPRINT").filter(_.nonEmpty),
-    PgpKeys.useGpgPinentry := true,
 
     // Do not cut off the bottom of large stack traces (default is 1024)
     javaOptions ++= "-XX:MaxJavaStackTraceDepth=1000000" :: Nil,
@@ -2499,7 +2486,7 @@ object Build {
         } yield Credentials(sys.env("MAVEN_REPOSITORY_REALM"), sys.env("MAVEN_REPOSITORY_HOST"), username, token)
       }
       else
-        // The old build credentials are configured differently
+        // sbt reads the Central credentials from SONATYPE_USERNAME and SONATYPE_PASSWORD itself
         None
     ).toList,
     publishConfiguration ~= (_.withOverwrite(true)),

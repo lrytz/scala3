@@ -100,6 +100,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: [stdlib-tests, mima-tests, compiler-tests, community-build-tests, misc-tests]
     if: "github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags/')"
+    # the secrets live in this environment, which needs a release officer's approval
+    environment: release-stable
+    # jobs with secrets use no caches
+    cache-mode: none
 
     env:
       RELEASEBUILD: yes
@@ -113,11 +117,6 @@ jobs:
       # origin code path to test that the external-publish guards fire.
       IS_ORIGIN: ${{ github.repository == 'scala/scala3' || vars.FORK_SIMULATE_ORIGIN == 'true' }}
       HAS_SIGNING_KEY: ${{ secrets.PGP_SECRET != '' }}
-      PGP_PW: ${{ secrets.PGP_PW }}  # PGP passphrase
-      PGP_SECRET: ${{ secrets.PGP_SECRET }}  # Export your private and public PGP key to an *.asc file, take the file's contents as a string
-      SCALA_PGP_FINGERPRINT: ${{ vars.SCALA_PGP_FINGERPRINT }}
-      SONATYPE_PW: ${{ secrets.SONATYPE_PW_ORGSCALALANG }}
-      SONATYPE_USER: ${{ secrets.SONATYPE_USER_ORGSCALALANG }}
 
     steps:
       - name: Git Checkout
@@ -132,7 +131,6 @@ jobs:
           distribution: 'corretto'
           check-latest: true
           java-version: 17
-          cache: 'sbt'
 
       - uses: sbt/setup-sbt@67d461eba2c4753196c230e02da850757ba4775e # v1.5.14
 
@@ -255,8 +253,19 @@ jobs:
       # On forks, the artifacts are signed and staged (target/sona-staging) but the
       # upload to Maven Central is skipped and the staged bundle is archived instead.
       # A fork without a signing key configured skips these steps entirely.
+      - name: Import the signing key
+        if: env.IS_ORIGIN == 'true' || env.HAS_SIGNING_KEY == 'true'
+        # into gpg's keyring, which sbt-pgp signs with, as sbt-ci-release does
+        run: base64 --decode <<< "${PGP_SECRET}" | gpg --batch --import
+        env:
+          PGP_SECRET: ${{ secrets.PGP_SECRET }}  # the base64-encoded, ASCII-armored secret subkey, as for sbt-ci-release
+
       - name: Publish Release (org.scala-lang)
         if: env.IS_ORIGIN == 'true' || env.HAS_SIGNING_KEY == 'true'
+        env:
+          PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
         run: |
           rm -rf ./target/sona-staging/
           publishCommand=" \
@@ -278,7 +287,7 @@ jobs:
           if [ "${IS_ORIGIN}" = "true" ]; then
             publishCommand="${publishCommand} ;sonaUpload"
           fi
-          ./project/scripts/sbtPublish "${publishCommand}"
+          ./project/scripts/sbt "${publishCommand}"
 
       - name: Upload staged bundle (org.scala-lang, fork only)
         if: env.IS_ORIGIN != 'true' && env.HAS_SIGNING_KEY == 'true'
@@ -289,6 +298,10 @@ jobs:
 
       - name: Publish Release (org.scala-js)
         if: env.IS_ORIGIN == 'true' || env.HAS_SIGNING_KEY == 'true'
+        env:
+          PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
         run: |
           # Ensure the staging does not contain any stale artifacts
           rm -rf ./target/sona-staging/
@@ -296,7 +309,7 @@ jobs:
           if [ "${IS_ORIGIN}" = "true" ]; then
             publishCommand="${publishCommand} ;sonaUpload"
           fi
-          ./project/scripts/sbtPublish "${publishCommand}"
+          ./project/scripts/sbt "${publishCommand}"
 
       - name: Upload staged bundle (org.scala-js, fork only)
         if: env.IS_ORIGIN != 'true' && env.HAS_SIGNING_KEY == 'true'
